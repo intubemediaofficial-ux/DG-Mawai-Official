@@ -160,26 +160,31 @@ async function getAdminRecord(): Promise<AdminRecord> {
   return record;
 }
 
-export async function checkAdmin(email: string, password: string) {
-  if (!email || !password || email.length > 256 || password.length > 256) return false;
+function sessionVersionFromSalt(salt: string) {
+  return crypto.createHash("sha256").update(salt).digest("base64url").slice(0, 16);
+}
+
+export async function checkAdmin(email: string, password: string): Promise<string | null> {
+  if (!email || !password || email.length > 256 || password.length > 256) return null;
   const rec = await getAdminRecord();
   const candidate = Buffer.from(hashPassword(password, rec.salt), "hex");
   const expected = Buffer.from(rec.hash, "hex");
   const ok = candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
-  return ok && email.trim().toLowerCase() === rec.email;
+  return ok && email.trim().toLowerCase() === rec.email ? sessionVersionFromSalt(rec.salt) : null;
 }
 
 export async function getSessionVersion() {
   const rec = await getAdminRecord();
-  return crypto.createHash("sha256").update(rec.salt).digest("base64url").slice(0, 16);
+  return sessionVersionFromSalt(rec.salt);
 }
 
 export async function getAdminEmail() {
   return (await getAdminRecord()).email;
 }
 
-export async function setAdminPassword(password: string) {
+export async function setAdminPassword(password: string): Promise<string> {
   const rec = await getAdminRecord();
   const salt = crypto.randomBytes(16).toString("hex");
   await writeJson(ADMIN_FILE, { ...rec, salt, hash: hashPassword(password, salt) });
+  return sessionVersionFromSalt(salt);
 }

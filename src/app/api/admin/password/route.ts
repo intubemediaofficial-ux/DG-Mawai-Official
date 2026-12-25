@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "New password must be 8 to 128 characters" }, { status: 400 });
   }
   limiter.reset(ip);
-  await setAdminPassword(next);
-  await setSessionCookie(session.email);
+  const newVersion = await setAdminPassword(next);
+  await setSessionCookie(session.email, newVersion);
   return Response.json({ ok: true });
 }

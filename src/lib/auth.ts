@@ -39,8 +39,7 @@ export function verifySessionToken(token: string | undefined, expectedVersion: s
   }
 }
 
-export async function setSessionCookie(email: string) {
-  const version = await getSessionVersion();
+export async function setSessionCookie(email: string, version: string) {
   (await cookies()).set(SESSION_COOKIE, createSessionToken(email, version), {
     httpOnly: true,
     sameSite: "strict",

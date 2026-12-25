@@ -30,13 +30,14 @@ export async function POST(request: Request) {
     }
   }
 
-  if (!(await checkAdmin(email, password))) {
+  const sessionVersion = await checkAdmin(email, password);
+  if (!sessionVersion) {
     ipLimiter.recordFailure(ip);
     if (email) emailLimiter.recordFailure(email);
     return Response.json({ error: "Invalid email or password" }, { status: 401 });
   }
   ipLimiter.reset(ip);
   emailLimiter.reset(email);
-  await setSessionCookie(email);
+  await setSessionCookie(email, sessionVersion);
   return Response.json({ ok: true });
 }
