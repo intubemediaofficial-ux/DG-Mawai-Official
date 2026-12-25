@@ -93,7 +93,7 @@ function FieldInput({ field, value, onChange }: { field: Field; value: unknown; 
 function ObjectEditor<T extends object>({ value, fields, onChange }: { value: T; fields: Field[]; onChange: (v: T) => void }) {
   const rec = value as Record<string, unknown>;
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {fields.map((f) => (
         <div key={f.key} className={f.type === "textarea" || f.type === "image" || f.type === "list" ? "md:col-span-2" : ""}>
           <FieldInput field={f} value={rec[f.key]} onChange={(v) => onChange({ ...value, [f.key]: v })} />
@@ -223,7 +223,7 @@ function Enquiries({ items, setItems }: { items: Enquiry[]; setItems: (v: Enquir
   const exportCsv = () => {
     const cols: (keyof Enquiry)[] = ["createdAt", "type", "status", "name", "phone", "email", "city", "eventType", "eventDate", "eventTitle", "ticketType", "tickets", "message", "note"];
     const csv = [cols.join(","), ...shown.map((e) => cols.map((c) => csvCell(e[c])).join(","))].join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `dg-mawai-enquiries-${new Date().toISOString().slice(0, 10)}.csv`;
