@@ -1,9 +1,10 @@
 import "server-only";
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { getSessionVersion } from "./store";
 
 export const SESSION_COOKIE = "dgm_admin";
-const MAX_AGE = 60 * 60 * 24 * 30;
+const MAX_AGE = 60 * 60 * 24 * 7;
 
 function secret() {
   const s = process.env.AUTH_SECRET;
@@ -15,29 +16,34 @@ function sign(payload: string) {
   return crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
-export function createSessionToken(email: string) {
-  const payload = Buffer.from(JSON.stringify({ email, exp: Date.now() + MAX_AGE * 1000 })).toString("base64url");
+export function createSessionToken(email: string, version: string) {
+  const payload = Buffer.from(JSON.stringify({ email, v: version, exp: Date.now() + MAX_AGE * 1000 })).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
 
-export function verifySessionToken(token: string | undefined) {
+export function verifySessionToken(token: string | undefined, expectedVersion: string) {
   if (!token) return null;
-  const [payload, sig] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
   if (!payload || !sig) return null;
   const expected = sign(payload);
   if (expected.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig))) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as { email: string; exp: number };
-    return data.exp > Date.now() ? data : null;
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as { email: string; v?: string; exp: number };
+    if (data.exp <= Date.now()) return null;
+    if (!data.v || data.v !== expectedVersion) return null;
+    return data;
   } catch {
     return null;
   }
 }
 
 export async function setSessionCookie(email: string) {
-  (await cookies()).set(SESSION_COOKIE, createSessionToken(email), {
+  const version = await getSessionVersion();
+  (await cookies()).set(SESSION_COOKIE, createSessionToken(email, version), {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: MAX_AGE,
@@ -49,7 +55,10 @@ export async function clearSessionCookie() {
 }
 
 export async function getSession() {
-  return verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const version = await getSessionVersion();
+  return verifySessionToken(token, version);
 }
 
 export function unauthorized() {

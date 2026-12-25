@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Ticket, X } from "lucide-react";
 import type { SiteEvent } from "@/lib/siteContent";
 import { useSiteContent } from "@/lib/useSiteContent";
@@ -17,6 +17,12 @@ export default function TicketModal({ event, onClose }: { event: SiteEvent; onCl
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
   const t = content.texts;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +41,8 @@ export default function TicketModal({ event, onClose }: { event: SiteEvent; onCl
     }).catch(() => null);
     if (res?.ok) setState("done");
     else {
-      setError("Could not send, please try again or use WhatsApp.");
+      const data = await res?.json().catch(() => null);
+      setError(data?.error || "Could not send, please try again or use WhatsApp.");
       setState("idle");
     }
   };
@@ -46,7 +53,7 @@ export default function TicketModal({ event, onClose }: { event: SiteEvent; onCl
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className="relative w-full max-w-md rounded-3xl border border-white/10 bg-neutral-950 p-8" onClick={(e) => e.stopPropagation()}>
+      <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-neutral-950 p-6 sm:p-8" onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} className="absolute right-4 top-4 text-gray-400 hover:text-white" aria-label="Close">
           <X size={22} />
         </button>
@@ -56,9 +63,11 @@ export default function TicketModal({ event, onClose }: { event: SiteEvent; onCl
             <h3 className="text-3xl font-extralight text-white">{t.ticketSuccessTitle}</h3>
             <p className="mt-3 text-gray-400">{t.ticketSuccessText.replace(/\{phone\}/g, form.phone).replace(/\{name\}/g, form.name)}</p>
             <p className="mt-2 text-sm text-gold">{form.tickets} × {tier ? ticketType : event.title}</p>
-            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="mt-8 inline-flex rounded-full border border-white/70 px-7 py-3 text-white transition hover:bg-white hover:text-black">
-              {t.whatsappButton}
-            </a>
+            {content.contact.whatsapp && (
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="mt-8 inline-flex rounded-full border border-white/70 px-7 py-3 text-white transition hover:bg-white hover:text-black">
+                {t.whatsappButton}
+              </a>
+            )}
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-4">

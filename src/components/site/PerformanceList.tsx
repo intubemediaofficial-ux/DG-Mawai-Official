@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Ticket } from "lucide-react";
 import type { SiteContent, SiteEvent } from "@/lib/siteContent";
 import { useSiteContent } from "@/lib/useSiteContent";
+import { safeHref } from "@/lib/url";
 import TicketModal from "@/components/TicketModal";
 import Img from "./Img";
 import Tabs from "./Tabs";
@@ -47,8 +48,8 @@ export default function PerformanceList({ upcoming, past }: { upcoming: SiteEven
                     )}
                   </div>
                   <div className="md:text-right">
-                    {e.ticketUrl ? (
-                      <a href={e.ticketUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/80 px-8 py-4 text-white transition hover:bg-white hover:text-black">
+                    {safeHref(e.ticketUrl) ? (
+                      <a href={safeHref(e.ticketUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/80 px-8 py-4 text-white transition hover:bg-white hover:text-black">
                         <Ticket size={18} /> {t.getTickets}
                       </a>
                     ) : (

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import type { SiteVideo } from "@/lib/siteContent";
+import { safeHref } from "@/lib/url";
 import { youtubeId } from "@/lib/youtube";
 import Img from "./Img";
 
@@ -20,10 +21,10 @@ export default function VideoCarousel({ videos, title = "Watch" }: { videos: Sit
     <section className="relative z-10 overflow-hidden bg-black py-24 sm:py-32">
       <h2 className="reveal mb-12 text-center text-3xl font-extralight tracking-wide text-white sm:mb-16 sm:text-5xl">{title}</h2>
       <div
-        className="flex gap-4 transition-transform duration-700 ease-[cubic-bezier(.2,.7,.2,1)] sm:gap-8"
+        className="flex gap-[var(--gap)] transition-transform duration-700 ease-[cubic-bezier(.2,.7,.2,1)] [--gap:1rem] sm:[--gap:2rem]"
         style={{
           ["--w" as string]: "min(86vw, 1100px)",
-          transform: `translateX(calc(50vw - var(--w) / 2 - ${index} * (var(--w) + 2rem)))`,
+          transform: `translateX(calc(50vw - var(--w) / 2 - ${index} * (var(--w) + var(--gap))))`,
         }}
       >
         {videos.map((v, i) => {
@@ -50,7 +51,10 @@ export default function VideoCarousel({ videos, title = "Watch" }: { videos: Sit
                     onClick={() => {
                       if (!active) return setIndex(i);
                       if (id) setPlaying(i);
-                      else window.open(v.url, "_blank", "noopener");
+                      else {
+                        const href = safeHref(v.url);
+                        if (href) window.open(href, "_blank", "noopener,noreferrer");
+                      }
                     }}
                     aria-label={`Play ${v.title}`}
                   >

@@ -19,9 +19,9 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson(file: string, value: unknown) {
-  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(value, null, 2));
+  await fs.writeFile(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
   await fs.rename(tmp, file);
 }
 
@@ -46,12 +46,21 @@ export async function getContent(): Promise<SiteContent> {
   };
 }
 
-export async function saveContent(content: SiteContent) {
-  await fs.mkdir(BACKUP_DIR, { recursive: true });
-  try {
-    await fs.copyFile(CONTENT_FILE, path.join(BACKUP_DIR, `content-${Date.now()}.json`));
-  } catch {}
-  await writeJson(CONTENT_FILE, content);
+let contentQueue: Promise<unknown> = Promise.resolve();
+function serialContent<T>(fn: () => Promise<T>): Promise<T> {
+  const next = contentQueue.then(fn, fn);
+  contentQueue = next.catch(() => undefined);
+  return next;
+}
+
+export function saveContent(content: SiteContent) {
+  return serialContent(async () => {
+    await fs.mkdir(BACKUP_DIR, { recursive: true, mode: 0o700 });
+    try {
+      await fs.copyFile(CONTENT_FILE, path.join(BACKUP_DIR, `content-${Date.now()}.json`));
+    } catch {}
+    await writeJson(CONTENT_FILE, content);
+  });
 }
 
 const BACKUP_DIR = path.join(DATA_DIR, "backups");
@@ -152,10 +161,17 @@ async function getAdminRecord(): Promise<AdminRecord> {
 }
 
 export async function checkAdmin(email: string, password: string) {
+  if (!email || !password || email.length > 256 || password.length > 256) return false;
   const rec = await getAdminRecord();
   const candidate = Buffer.from(hashPassword(password, rec.salt), "hex");
-  const ok = crypto.timingSafeEqual(candidate, Buffer.from(rec.hash, "hex"));
+  const expected = Buffer.from(rec.hash, "hex");
+  const ok = candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
   return ok && email.trim().toLowerCase() === rec.email;
+}
+
+export async function getSessionVersion() {
+  const rec = await getAdminRecord();
+  return crypto.createHash("sha256").update(rec.salt).digest("base64url").slice(0, 16);
 }
 
 export async function getAdminEmail() {
