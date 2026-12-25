@@ -4,7 +4,7 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://i.ytimg.com https://*.ytimg.com",
+  "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
   "connect-src 'self'",
