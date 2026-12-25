@@ -111,14 +111,26 @@ export async function readJsonLimited<T = Record<string, unknown>>(
   if (cl > maxBytes) {
     return { ok: false, response: Response.json({ error: "Payload too large" }, { status: 413 }) };
   }
-  let text: string;
-  try {
-    text = await request.text();
-  } catch {
-    return { ok: false, response: Response.json({ error: "Invalid request body" }, { status: 400 }) };
-  }
-  if (Buffer.byteLength(text, "utf8") > maxBytes) {
-    return { ok: false, response: Response.json({ error: "Payload too large" }, { status: 413 }) };
+  let text = "";
+  if (request.body) {
+    const reader = request.body.getReader();
+    const decoder = new TextDecoder();
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          return { ok: false, response: Response.json({ error: "Payload too large" }, { status: 413 }) };
+        }
+        text += decoder.decode(value, { stream: true });
+      }
+      text += decoder.decode();
+    } catch {
+      return { ok: false, response: Response.json({ error: "Invalid request body" }, { status: 400 }) };
+    }
   }
   try {
     return { ok: true, data: JSON.parse(text) as T };
