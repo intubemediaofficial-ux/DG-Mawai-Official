@@ -205,19 +205,30 @@ function Enquiries({ items, setItems }: { items: Enquiry[]; setItems: (v: Enquir
   const [statusFilter, setStatusFilter] = useState<"all" | Enquiry["status"]>("all");
   const shown = items.filter((e) => (filter === "all" || e.type === filter) && (statusFilter === "all" || e.status === statusFilter));
   const update = async (id: string, patch: Partial<Enquiry>) => {
-    const res = await fetch("/api/admin/enquiries", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ...patch }) });
-    if (res.ok) {
+    const res = await fetch("/api/admin/enquiries", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ...patch }) }).catch(() => null);
+    if (res?.ok) {
       const updated = await res.json();
       setItems(items.map((e) => (e.id === id ? updated : e)));
+    } else if (res?.status === 401) {
+      alert("Session expired. Please sign in again.");
+    } else {
+      alert("Could not update enquiry. Please try again.");
     }
+  };
+  const csvCell = (val: unknown) => {
+    const s = String(val ?? "");
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return `"${safe.replace(/"/g, '""')}"`;
   };
   const exportCsv = () => {
     const cols: (keyof Enquiry)[] = ["createdAt", "type", "status", "name", "phone", "email", "city", "eventType", "eventDate", "eventTitle", "ticketType", "tickets", "message", "note"];
-    const csv = [cols.join(","), ...shown.map((e) => cols.map((c) => `"${String(e[c] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+    const csv = [cols.join(","), ...shown.map((e) => cols.map((c) => csvCell(e[c])).join(","))].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.href = url;
     a.download = `dg-mawai-enquiries-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
     <Section title="Booking & Ticket Enquiries" desc="Every show booking and ticket request from the website lands here.">
@@ -334,13 +345,19 @@ const SECTION_FIELDS: Field[] = [
 function Backups({ onRestored }: { onRestored: () => void }) {
   const [items, setItems] = useState<{ name: string; savedAt: string }[] | null>(null);
   const [busy, setBusy] = useState("");
-  useEffect(() => { fetch("/api/admin/backups").then((r) => r.json()).then(setItems).catch(() => setItems([])); }, []);
+  const load = useCallback(() => {
+    fetch("/api/admin/backups")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setItems(Array.isArray(d) ? d : []))
+      .catch(() => setItems([]));
+  }, []);
+  useEffect(load, [load]);
   const restore = async (name: string) => {
     if (!confirm("Restore website content to this version? Your current content is backed up first.")) return;
     setBusy(name);
-    const res = await fetch("/api/admin/backups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+    const res = await fetch("/api/admin/backups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }).catch(() => null);
     setBusy("");
-    if (res.ok) { alert("Restored. The website now shows this version."); onRestored(); } else alert("Restore failed");
+    if (res?.ok) { alert("Restored. The website now shows this version."); onRestored(); load(); } else alert("Restore failed");
   };
   return (
     <Section title="Undo / Restore" desc="Every Save keeps a copy of the previous content. Restore any earlier version if something went wrong.">
@@ -374,12 +391,16 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
   const [bulkBusy, setBulkBusy] = useState(false);
 
   const loadContent = useCallback(() => {
-    fetch("/api/admin/content").then((r) => r.json()).then((c) => { setContentState(c); setDirty(false); });
+    fetch("/api/admin/content")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c) => { if (c && c.hero) { setContentState(c); setDirty(false); } });
   }, []);
 
   useEffect(() => {
     loadContent();
-    fetch("/api/admin/enquiries").then((r) => r.json()).then(setEnquiries);
+    fetch("/api/admin/enquiries")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (Array.isArray(d)) setEnquiries(d); });
   }, [loadContent]);
 
   useEffect(() => {
@@ -425,13 +446,14 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white lg:flex">
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 border-r border-[#2a2a2a] bg-[#0f0f0f] p-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${menu ? "translate-x-0" : "-translate-x-full"}`}>
+      {menu && <div className="fixed inset-0 z-30 bg-black/70 lg:hidden" onClick={() => setMenu(false)} />}
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-y-auto border-r border-[#2a2a2a] bg-[#0f0f0f] p-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${menu ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="mb-8 flex items-center gap-3 px-2">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-gold font-black text-black">DG</div>
           <div><p className="font-black">DG Mawai</p><p className="text-xs text-gray-500">Admin Panel</p></div>
-          <button className="ml-auto lg:hidden" onClick={() => setMenu(false)}><X size={20} /></button>
+          <button className="ml-auto lg:hidden" onClick={() => setMenu(false)} aria-label="Close menu"><X size={20} /></button>
         </div>
-        <nav className="space-y-1">
+        <nav className="flex-1 space-y-1">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => { setTab(id); setMenu(false); }} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${tab === id ? "bg-[#d4af37]/15 font-bold text-[#d4af37]" : "text-gray-400 hover:bg-white/5 hover:text-white"}`}>
               <Icon size={18} /> {label}
@@ -439,8 +461,8 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
             </button>
           ))}
         </nav>
-        <div className="absolute inset-x-4 bottom-4 space-y-2">
-          <a href="/" target="_blank" className={`${btnGhost} w-full`}><ExternalLink size={14} /> View website</a>
+        <div className="mt-6 space-y-2 border-t border-[#2a2a2a] pt-4">
+          <a href="/" target="_blank" rel="noopener noreferrer" className={`${btnGhost} w-full`}><ExternalLink size={14} /> View website</a>
           <button onClick={onLogout} className={`${btnGhost} w-full`}><LogOut size={14} /> Logout</button>
         </div>
       </aside>

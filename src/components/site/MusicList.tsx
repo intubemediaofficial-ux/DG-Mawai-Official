@@ -3,15 +3,21 @@
 import { useState } from "react";
 import { ChevronRight, Flame } from "lucide-react";
 import { useSiteContent } from "@/lib/useSiteContent";
+import { safeHref } from "@/lib/url";
 import { AppleMusicIcon, SpotifyIcon, YoutubeIcon } from "./icons";
 import Tabs from "./Tabs";
 
 function Platforms({ youtube, spotify, apple }: { youtube: string; spotify: string; apple: string }) {
+  const yt = safeHref(youtube);
+  const sp = safeHref(spotify);
+  const ap = safeHref(apple);
   const items = [
-    { href: spotify, Icon: SpotifyIcon, label: "Spotify" },
-    { href: youtube, Icon: YoutubeIcon, label: "YouTube" },
-    { href: apple, Icon: AppleMusicIcon, label: "Apple Music" },
+    { href: sp, Icon: SpotifyIcon, label: "Spotify" },
+    { href: yt, Icon: YoutubeIcon, label: "YouTube" },
+    { href: ap, Icon: AppleMusicIcon, label: "Apple Music" },
   ].filter((i) => i.href);
+  const primary = yt || sp || ap;
+  if (!items.length) return null;
   return (
     <div className="flex items-center gap-4 sm:gap-6">
       {items.map(({ href, Icon, label }) => (
@@ -19,9 +25,11 @@ function Platforms({ youtube, spotify, apple }: { youtube: string; spotify: stri
           <Icon size={26} />
         </a>
       ))}
-      <a href={youtube || spotify} target="_blank" rel="noopener noreferrer" aria-label="Open" className="text-white/45 transition hover:text-white">
-        <ChevronRight size={20} />
-      </a>
+      {primary && (
+        <a href={primary} target="_blank" rel="noopener noreferrer" aria-label="Open" className="text-white/45 transition hover:text-white">
+          <ChevronRight size={20} />
+        </a>
+      )}
     </div>
   );
 }

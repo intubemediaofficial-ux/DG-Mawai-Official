@@ -41,9 +41,11 @@ export default function BookingForm() {
         <CheckCircle2 className="mx-auto text-white" size={48} strokeWidth={1} />
         <p className="mt-6 text-3xl font-extralight text-white">{fill(t.bookSuccessTitle)}</p>
         <p className="mt-3 font-light text-muted">{fill(t.bookSuccessText)}</p>
-        <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="mt-10 inline-flex items-center gap-2 rounded-full border border-white/70 px-7 py-3 text-white transition hover:bg-white hover:text-black">
-          <WhatsappIcon size={18} /> {t.whatsappButton}
-        </a>
+        {content.contact.whatsapp && (
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="mt-10 inline-flex items-center gap-2 rounded-full border border-white/70 px-7 py-3 text-white transition hover:bg-white hover:text-black">
+            <WhatsappIcon size={18} /> {t.whatsappButton}
+          </a>
+        )}
       </div>
     );
   }
